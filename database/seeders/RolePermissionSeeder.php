@@ -26,7 +26,7 @@ class RolePermissionSeeder extends Seeder
         }
 
        
-        $superAdminRole = Role::firstOrCreate(['name' => 'super admin', 'guard_name' => 'api']);
+        $superAdminRole = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'api']);
         $adminRole      = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'api']);
         $userRole       = Role::firstOrCreate(['name' => 'user', 'guard_name' => 'api']);
 
