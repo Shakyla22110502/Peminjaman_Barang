@@ -13,7 +13,6 @@ use Spatie\Permission\Models\Permission;
  */
 class RoleController extends Controller
 {
-
     public function index()
     {
         $roles = Role::with('permissions')->get();
@@ -31,16 +30,24 @@ class RoleController extends Controller
         $request->validate([
             'name'        => 'required|unique:roles,name',
             'permissions' => 'array',
-            'permissions.*' => 'exists:permissions,name',
         ]);
 
-        $role = Role::create(['name' => $request->name]);
+        $role = Role::create([
+            'name'       => $request->name,
+            'guard_name' => 'api',
+        ]);
 
-        if ($request->has('permissions')) {
-            $role->syncPermissions($request->permissions);
+        if ($request->filled('permissions')) {
+            $permissions = Permission::whereIn('name', $request->permissions)
+                ->orWhereIn('id', $request->permissions)
+                ->get();
+            $role->syncPermissions($permissions);
         }
 
-        return response()->json(['message' => 'Role created', 'role' => $role->load('permissions')]);
+        return response()->json([
+            'message' => 'Role created',
+            'role'    => $role->load('permissions')
+        ]);
     }
 
     public function update(Request $request, $id)
@@ -50,17 +57,22 @@ class RoleController extends Controller
         $request->validate([
             'name'        => 'required|unique:roles,name,' . $role->id,
             'permissions' => 'array',
-            'permissions.*' => 'exists:permissions,name',
         ]);
 
-        $role->update(['name' => $request->name]);
+        $role->update([
+            'name'       => $request->name,
+            'guard_name' => 'api',
+        ]);
 
-        if ($request->has('permissions')) {
-            $role->syncPermissions($request->permissions);
-        }
+        // Gunakan syncPermissions langsung dengan array nama
+        $role->syncPermissions($request->permissions ?? []);
 
-        return response()->json(['message' => 'Role updated', 'role' => $role->load('permissions')]);
+        return response()->json([
+            'message' => 'Role updated',
+            'role'    => $role->load('permissions')
+        ]);
     }
+
 
     public function destroy($id)
     {
@@ -75,5 +87,4 @@ class RoleController extends Controller
         $role = Role::pluck('name');
         return response()->json($role);
     }
-
 }

@@ -93,6 +93,15 @@ Route::middleware('auth:api')->group(function () {
         Route::put('/borrowings/{id}', [BorrowingControllerApi::class, 'update'])->middleware('can:edit-borrowing');
         Route::delete('/borrowings/{id}', [BorrowingControllerApi::class, 'destroy'])->middleware('can:delete-borrowing');
     });
+    
+    Route::middleware('can:manage locations')->group(function () {
+        Route::get('/locations', [LocationController::class, 'index'])->middleware('can:view-locations');
+        Route::post('/locations', [LocationController::class, 'store'])->middleware('can:create-locations');
+        Route::get('/locations/{id}', [LocationController::class, 'show'])->middleware('can:view-locations');
+        Route::put('/locations/{id}', [LocationController::class, 'update'])->middleware('can:edit-locations');
+        Route::delete('/locations/{id}', [LocationController::class, 'destroy'])->middleware('can:delete-locations');
+    });
+
 });
 
 
@@ -120,14 +129,6 @@ Route::get('room-loans/{id}', [RoomLoanControllerApi::class, 'show']);
 Route::put('room-loans/{id}', [RoomLoanControllerApi::class, 'update']);
 Route::delete('room-loans/{id}', [RoomLoanControllerApi::class, 'destroy']);
 
-
-
-
-Route::get('/locations', [LocationController::class, 'index']);
-Route::post('/locations', [LocationController::class, 'store']);
-Route::put('/locations/{id}', [LocationController::class, 'update']);
-Route::get('/locations/{id}', [LocationController::class, 'show']);
-Route::delete('/locations/{id}', [LocationController::class, 'destroy']);
 
 Route::get('/validate-secret', [LocationController::class, 'validateSecret']);
 

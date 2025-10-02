@@ -17,7 +17,11 @@ class RolePermissionSeeder extends Seeder
             'manage roles', 'view-roles', 'create-roles', 'edit-roles', 'delete-roles',
             'manage permissions', 'view-permissions', 'create-permissions', 'edit-permissions', 'delete-permissions',
             'manage items', 'view-items', 'create-items', 'edit-items', 'delete-items',
-            'manage borrowing', 'view-borrowing', 'create-borrowing', 'edit-borrowing', 'delete-borrowing'
+            'manage borrowing', 'view-borrowing', 'create-borrowing', 'edit-borrowing', 'delete-borrowing',
+            'manage rooms', 'view-rooms', 'create-rooms', 'edit-rooms', 'delete-rooms',
+            'manage room-loans', 'view-room-loans', 'create-room-loans', 'edit-room-loans', 'delete-room-loans',
+            'manage locations', 'view-locations', 'create-locations', 'edit-locations', 'delete-locations',
+
         ];
 
         
@@ -38,7 +42,8 @@ class RolePermissionSeeder extends Seeder
             'view-dashboard',
             'manage users', 'view-users', 'create-users', 'edit-users', 'delete-users',
             'manage items', 'view-items', 'create-items', 'edit-items', 'delete-items',
-            'manage borrowing', 'view-borrowing', 'create-borrowing', 'edit-borrowing'
+            'manage borrowing', 'view-borrowing', 'create-borrowing', 'edit-borrowing',
+            'manage locations', 'view-locations', 'create-locations', 'edit-locations', 'delete-locations',
         ]);
 
 

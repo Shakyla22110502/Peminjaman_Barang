@@ -10,7 +10,7 @@ class RoomLoan extends Model
     use HasFactory;
 
     protected $fillable = [
-        'user_id', // ✅ Tambahkan ini
+        'user_id', 
         'room_id',
         'borrower_name',
         'borrower_contact',
