@@ -12,7 +12,7 @@ class WeeklyRoomLoanController extends Controller
     public function index()
     {
         return response()->json([
-            'data' => WeeklyRoomLoan::with('room')->get()
+            'data' => WeeklyRoomLoan::with('room')->orderByDesc('id')->get()
         ]);
     }
 
@@ -31,10 +31,10 @@ class WeeklyRoomLoanController extends Controller
             'emails' => 'nullable|array',
         ]);
 
-        $data['status'] = 'approved'; // Default status
+        $data['status'] = 'approved';
         $weeklyLoan = WeeklyRoomLoan::create($data);
 
-        // Generate jadwal ke table room_loans
+        // Generate semua RoomLoan mingguan
         $current = Carbon::parse($data['start_date']);
         $end = Carbon::parse($data['end_date']);
 
@@ -45,7 +45,7 @@ class WeeklyRoomLoanController extends Controller
                     'borrower_name' => $data['borrower_name'],
                     'borrower_contact' => $data['borrower_contact'],
                     'emails' => $data['emails'] ?? [],
-                    'purpose' => $data['purpose'],
+                    'purpose' => $data['purpose'] ?? null,
                     'start_time' => $current->format('Y-m-d') . ' ' . $data['start_time'],
                     'end_time' => $current->format('Y-m-d') . ' ' . $data['end_time'],
                     'status' => 'approved',
@@ -55,12 +55,14 @@ class WeeklyRoomLoanController extends Controller
             $current->addDay();
         }
 
-        return response()->json(['message' => 'Created', 'data' => $weeklyLoan]);
+        return response()->json(['message' => 'Peminjaman mingguan berhasil dibuat', 'data' => $weeklyLoan]);
     }
 
     public function show($id)
     {
-        return WeeklyRoomLoan::with('room')->findOrFail($id);
+        return response()->json(
+            WeeklyRoomLoan::with('room')->findOrFail($id)
+        );
     }
 
     public function update(Request $request, $id)
@@ -81,27 +83,20 @@ class WeeklyRoomLoanController extends Controller
         ]);
 
         $loan->update($data);
-        return response()->json(['message' => 'Updated', 'data' => $loan]);
+        return response()->json(['message' => 'Data berhasil diperbarui', 'data' => $loan]);
     }
 
     public function destroy($id)
     {
         $weeklyRoomLoan = WeeklyRoomLoan::findOrFail($id);
-
-        $weeklyRoomLoan->delete(); // Ini akan otomatis menghapus RoomLoan melalui model (lihat langkah 2)
-
-        return response()->json(['message' => 'Weekly room loan and related room loans deleted successfully']);
+        $weeklyRoomLoan->delete();
+        return response()->json(['message' => 'Peminjaman mingguan dan jadwal terkait berhasil dihapus']);
     }
-
 
     public function getByRoom(Request $request)
     {
-        $request->validate([
-            'room_id' => 'required|exists:rooms,id',
-        ]);
-
+        $request->validate(['room_id' => 'required|exists:rooms,id']);
         $loans = WeeklyRoomLoan::where('room_id', $request->room_id)->get();
-
         return response()->json($loans);
     }
 }

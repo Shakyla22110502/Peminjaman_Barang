@@ -12,11 +12,11 @@ use App\Models\Item;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
-
-
-
 class BorrowingControllerApi extends Controller
 {
+    /**
+     * 🔹 Menampilkan semua data peminjaman (Admin)
+     */
     public function index(): JsonResponse
     {
         $borrowings = Borrowing::with(['user', 'item'])->latest()->get();
@@ -25,7 +25,10 @@ class BorrowingControllerApi extends Controller
         ]);
     }
 
-    public function PublicIndex(): JsonResponse
+    /**
+     * 🔹 Menampilkan semua data peminjaman (untuk user publik)
+     */
+    public function publicIndex(): JsonResponse
     {
         $borrowings = Borrowing::with(['item'])->latest()->get();
         return response()->json([
@@ -33,8 +36,12 @@ class BorrowingControllerApi extends Controller
         ]);
     }
 
-
-    public function publicStore(Request $request)
+    /**
+     * 🔹 Peminjaman dari user (public)
+     * Jika item butuh approval → pending
+     * Jika tidak → langsung approved
+     */
+    public function publicStore(Request $request): JsonResponse
     {
         $request->validate([
             'user_code' => 'required|exists:users,code',
@@ -45,7 +52,6 @@ class BorrowingControllerApi extends Controller
         ]);
 
         $user = \App\Models\User::where('code', $request->user_code)->first();
-
         if (!$user) {
             return response()->json(['message' => 'User tidak ditemukan.'], 404);
         }
@@ -54,7 +60,7 @@ class BorrowingControllerApi extends Controller
         $skipped = [];
 
         foreach ($request->item_ids as $itemId) {
-            $item = \App\Models\Item::find($itemId);
+            $item = Item::find($itemId);
 
             if (!$item || !$item->is_active) {
                 $skipped[] = [
@@ -64,27 +70,26 @@ class BorrowingControllerApi extends Controller
                 continue;
             }
 
-            // Jika item perlu approval
+            // Barang butuh approval
             if ($item->is_approval) {
-                $borrowing = \App\Models\Borrowing::create([
+                $borrowing = Borrowing::create([
                     'users_id' => $user->id,
                     'item_id' => $item->id,
                     'borrow_date' => $request->borrow_date,
                     'return_date' => $request->return_date,
                     'is_returned' => false,
-                    'approval_status' => 'pending', // 👈 status menunggu persetujuan
+                    'approval_status' => 'pending',
                 ]);
 
+                $borrowed[] = $borrowing;
                 $skipped[] = [
                     'item_id' => $itemId,
                     'message' => 'Barang memerlukan persetujuan admin.'
                 ];
-
-                $borrowed[] = $borrowing; // tetap masukkan ke "borrowed" agar front-end bisa menampilkan permintaan yang berhasil dicatat
                 continue;
             }
 
-            // Jika tidak perlu approval, tapi tidak tersedia
+            // Barang tidak tersedia
             if (!$item->is_available) {
                 $skipped[] = [
                     'item_id' => $itemId,
@@ -93,21 +98,19 @@ class BorrowingControllerApi extends Controller
                 continue;
             }
 
-            // Barang bisa langsung dipinjam
-            $borrowing = \App\Models\Borrowing::create([
+            // Barang langsung bisa dipinjam
+            $borrowing = Borrowing::create([
                 'users_id' => $user->id,
                 'item_id' => $item->id,
                 'borrow_date' => $request->borrow_date,
                 'return_date' => $request->return_date,
                 'is_returned' => false,
-                'approval_status' => 'approved', // 👈 langsung disetujui
+                'approval_status' => 'approved',
             ]);
 
             $item->update(['is_available' => false]);
-
             $borrowed[] = $borrowing;
         }
-
 
         return response()->json([
             'message' => count($borrowed)
@@ -119,32 +122,30 @@ class BorrowingControllerApi extends Controller
         ]);
     }
 
-
-
-
+    /**
+     * 🔹 Peminjaman dari admin/operator
+     * Admin bisa langsung pinjamkan barang, tanpa approval
+     */
     public function store(StoreBorrowingRequest $request): JsonResponse
     {
         $item = Item::findOrFail($request->item_id);
 
         if (!$item->is_available) {
             return response()->json([
-                'message' => 'Item is not available for borrowing.'
+                'message' => 'Item tidak tersedia untuk dipinjam.'
             ], 400);
         }
 
-        if ($item->is_approval) {
-            return response()->json([
-                'message' => 'Item Memerlukan Persetujuan Admin Sebelum Dapat Dipinjam.'
-            ], 403);
-        }
-
-        // Tandai item sebagai tidak tersedia
+        // Admin bisa langsung pinjam meski is_approval = true
         $item->is_available = false;
         $item->save();
 
         $borrowing = Borrowing::create($request->validated());
 
-        return response()->json(new BorrowingResource($borrowing), 201);
+        return response()->json([
+            'message' => 'Peminjaman berhasil dibuat oleh admin.',
+            'data' => new BorrowingResource($borrowing)
+        ], 201);
     }
 
     public function show($id): JsonResponse
@@ -152,7 +153,6 @@ class BorrowingControllerApi extends Controller
         $borrowing = Borrowing::with(['user', 'item'])->findOrFail($id);
         return response()->json(new BorrowingResource($borrowing));
     }
-
 
     public function update(UpdateBorrowingRequest $request, $id): JsonResponse
     {
@@ -168,12 +168,10 @@ class BorrowingControllerApi extends Controller
             $originalApprovalStatus !== Borrowing::STATUS_APPROVED &&
             $borrowing->approval_status === Borrowing::STATUS_APPROVED
         ) {
-            // Tandai barang tidak tersedia
             if ($borrowing->item && $borrowing->item->is_available) {
                 $borrowing->item->is_available = false;
                 $borrowing->item->save();
             }
-
             $this->sendWebhookNotification($borrowing, 'Peminjaman barang Anda telah disetujui.');
         }
 
@@ -182,7 +180,7 @@ class BorrowingControllerApi extends Controller
             $originalApprovalStatus !== Borrowing::STATUS_REJECTED &&
             $borrowing->approval_status === Borrowing::STATUS_REJECTED
         ) {
-            $this->sendWebhookNotification($borrowing, 'Mohon maaf, permintaan peminjaman barang Anda telah ditolak.');
+            $this->sendWebhookNotification($borrowing, 'Permintaan peminjaman barang Anda ditolak.');
         }
 
         // === 3. Jika dikembalikan ===
@@ -214,8 +212,6 @@ class BorrowingControllerApi extends Controller
         }
     }
 
-
-
     public function destroy($id): JsonResponse
     {
         $borrowing = Borrowing::findOrFail($id);
@@ -223,21 +219,13 @@ class BorrowingControllerApi extends Controller
         return response()->json(['message' => 'Borrowing deleted successfully.']);
     }
 
-    public function returnItem(Request $request)
+    public function returnItem(Request $request): JsonResponse
     {
-        $request->validate([
-            'serial_code' => 'required|string',
-        ]);
-
+        $request->validate(['serial_code' => 'required|string']);
         $item = Item::where('serial_code', $request->serial_code)->first();
 
-        if (!$item) {
-            return response()->json(['message' => 'Item tidak ditemukan.'], 404);
-        }
-
-        if ($item->is_available) {
-            return response()->json(['message' => 'Barang ini sudah tersedia.'], 400);
-        }
+        if (!$item) return response()->json(['message' => 'Item tidak ditemukan.'], 404);
+        if ($item->is_available) return response()->json(['message' => 'Barang ini sudah tersedia.'], 400);
 
         $borrowing = Borrowing::where('item_id', $item->id)
             ->where('is_returned', false)
@@ -248,12 +236,10 @@ class BorrowingControllerApi extends Controller
             return response()->json(['message' => 'Peminjaman tidak ditemukan atau sudah dikembalikan.'], 404);
         }
 
-        // Optional: pastikan approval sudah diberikan sebelum dikembalikan
         if ($borrowing->approval_status !== Borrowing::STATUS_APPROVED) {
             return response()->json(['message' => 'Barang belum disetujui, tidak dapat dikembalikan.'], 400);
         }
 
-        // Lakukan pengembalian
         $borrowing->is_returned = true;
         $borrowing->save();
 
@@ -262,14 +248,9 @@ class BorrowingControllerApi extends Controller
 
         return response()->json([
             'message' => 'Barang berhasil dikembalikan.',
-            'data' => [
-                'item' => [
-                    'name' => $item->name
-                ]
-            ]
+            'data' => ['item' => ['name' => $item->name]]
         ]);
     }
-
 
     public function approve($id): JsonResponse
     {
@@ -287,26 +268,13 @@ class BorrowingControllerApi extends Controller
             $borrowing->item->save();
         }
 
-        // Kirim data ke n8n dengan Laravel Http Client
-        try {
-            Http::post('https://workflow.tiketux.id/webhook-test/3b6a443c-df0b-4dec-bad1-260f0cc389a7', [
-                'user_email'   => $borrowing->user->email,
-                'user_name'    => $borrowing->user->name,
-                'item_name'    => $borrowing->item->name,
-                'borrow_date'  => $borrowing->borrow_date,
-                'return_date'  => $borrowing->return_date,
-                'message'      => "Peminjaman barang Anda telah disetujui."
-            ]);
-        } catch (\Exception $e) {
-            // Jangan hentikan proses jika gagal kirim ke n8n
-        }
+        $this->sendWebhookNotification($borrowing, "Peminjaman barang Anda telah disetujui.");
 
         return response()->json([
             'message' => 'Peminjaman disetujui.',
             'data' => new BorrowingResource($borrowing)
         ]);
     }
-
 
     public function reject($id): JsonResponse
     {
@@ -329,7 +297,7 @@ class BorrowingControllerApi extends Controller
     {
         $borrowings = Borrowing::with(['user', 'item'])
             ->where('users_id', $userId)
-            ->orderBy('created_at', 'desc')
+            ->latest()
             ->get();
 
         return response()->json([

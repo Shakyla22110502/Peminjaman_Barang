@@ -64,8 +64,15 @@ class RoleController extends Controller
             'guard_name' => 'api',
         ]);
 
-        // Gunakan syncPermissions langsung dengan array nama
-        $role->syncPermissions($request->permissions ?? []);
+        // Ambil permission berdasarkan ID atau name
+        if ($request->filled('permissions')) {
+            $permissions = Permission::whereIn('id', $request->permissions)
+                ->orWhereIn('name', $request->permissions)
+                ->get();
+            $role->syncPermissions($permissions);
+        } else {
+            $role->syncPermissions([]);
+        }
 
         return response()->json([
             'message' => 'Role updated',
