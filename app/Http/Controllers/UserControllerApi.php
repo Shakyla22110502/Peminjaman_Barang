@@ -121,7 +121,7 @@ class UserControllerApi extends Controller
     /**
      * Hapus user
      */
-   public function destroy($id)
+    public function destroy($id)
     {
         $user = User::find($id);
         if (!$user) {
@@ -139,13 +139,13 @@ class UserControllerApi extends Controller
      */
     public function getByCode($code)
     {
-        $user = User::where('code', $code)->first();
+        $user = \App\Models\User::where('code', 'LIKE', "%{$code}%")->first();
 
         if (!$user) {
             return response()->json(['message' => 'User dengan barcode ini tidak ditemukan'], 404);
         }
 
-        return response()->json(['message' => 'User ditemukan', 'user' => $user]);
+        return response()->json($user);
     }
 
     /**

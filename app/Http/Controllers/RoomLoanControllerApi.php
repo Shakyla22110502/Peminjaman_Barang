@@ -10,6 +10,9 @@ use Carbon\Carbon;
 
 class RoomLoanControllerApi extends Controller
 {
+    // ==============================
+    //  GET ALL ROOM LOANS
+    // ==============================
     public function index(Request $request)
     {
         $query = RoomLoan::with('room');
@@ -25,6 +28,9 @@ class RoomLoanControllerApi extends Controller
         return response()->json($query->orderBy('start_time')->get());
     }
 
+    // ==============================
+    //  CREATE NEW ROOM LOAN
+    // ==============================
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -40,25 +46,26 @@ class RoomLoanControllerApi extends Controller
             'status' => 'in:pending,approved,rejected,cancelled',
         ]);
 
+        // ==== CEK JADWAL BENTROK ====
         $overlap = RoomLoan::where('room_id', $request->room_id)
             ->where('status', 'approved')
             ->where(function ($query) use ($request) {
                 $query->where(function ($q) use ($request) {
                     $q->where('start_time', '<', $request->start_time)
-                        ->where('end_time', '>', $request->start_time);
+                      ->where('end_time', '>', $request->start_time);
                 })
                 ->orWhere(function ($q) use ($request) {
                     $q->where('start_time', '<', $request->end_time)
-                        ->where('end_time', '>', $request->end_time);
+                      ->where('end_time', '>', $request->end_time);
                 })
                 ->orWhere(function ($q) use ($request) {
                     $q->where('start_time', '>', $request->start_time)
-                        ->where('end_time', '<', $request->end_time);
+                      ->where('end_time', '<', $request->end_time);
                 })
                 ->orWhere('start_time', $request->start_time)
                 ->orWhere(function ($q) use ($request) {
                     $q->where('start_time', '<', $request->end_time)
-                        ->where('end_time', '>', $request->start_time);
+                      ->where('end_time', '>', $request->start_time);
                 });
             })
             ->exists();
@@ -73,19 +80,25 @@ class RoomLoanControllerApi extends Controller
         return response()->json($loan->fresh('room'), 201);
     }
 
+    // ==============================
+    //  GET DETAIL ROOM LOAN BY ID
+    // ==============================
     public function show($id)
     {
         return response()->json(RoomLoan::with('room')->findOrFail($id));
     }
 
+    // ==============================
+    //  UPDATE ROOM LOAN
+    // ==============================
     public function update(UpdateRoomLoanRequest $request, $id)
     {
         $loan = RoomLoan::findOrFail($id);
 
-        // Cek overlap jika ada perubahan waktu
         $startTime = $request->start_time ?? $loan->start_time;
         $endTime = $request->end_time ?? $loan->end_time;
 
+        // ==== CEK BENTROK WAKTU ====
         if ($request->has('start_time') || $request->has('end_time')) {
             $overlap = RoomLoan::where('room_id', $loan->room_id)
                 ->where('id', '!=', $id)
@@ -120,7 +133,7 @@ class RoomLoanControllerApi extends Controller
 
         $loan->update($request->all());
 
-        // === Webhook jika status berubah ke "approved" ===
+        // === Jika status berubah ke approved ===
         if ($request->status === 'approved') {
             $loan = $loan->fresh('room');
             $startIso = Carbon::parse($loan->start_time)->setTimezone('Asia/Jakarta')->toIso8601String();
@@ -137,7 +150,7 @@ class RoomLoanControllerApi extends Controller
             ]);
         }
 
-        // === Webhook jika status berubah ke "rejected" ===
+        // === Jika status berubah ke rejected ===
         if ($request->status === 'rejected') {
             $loan = $loan->fresh('room');
             $startIso = Carbon::parse($loan->start_time)->setTimezone('Asia/Jakarta')->toIso8601String();
@@ -160,21 +173,28 @@ class RoomLoanControllerApi extends Controller
         return response()->json($loan->fresh('room'));
     }
 
+    // ==============================
+    //  DELETE ROOM LOAN
+    // ==============================
     public function destroy($id)
     {
         RoomLoan::findOrFail($id)->delete();
         return response()->json(['message' => 'Room Loan Deleted']);
     }
 
+    // ==============================
+    //  CHECK ROOM AVAILABILITY
+    // ==============================
     public function checkAvailability(Request $request)
     {
         $request->validate([
-            'room_id' => 'required',
+            'room_id' => 'required|exists:rooms,id',
             'date' => 'required|date',
         ]);
 
         $bookings = RoomLoan::with('room')
             ->where('room_id', $request->room_id)
+            ->whereDate('start_time', $request->date)
             ->whereNotIn('status', ['rejected', 'cancelled'])
             ->orderBy('start_time')
             ->get();
@@ -182,6 +202,9 @@ class RoomLoanControllerApi extends Controller
         return response()->json($bookings);
     }
 
+    // ==============================
+    //  GET ROOM LOAN BY USER
+    // ==============================
     public function getByUser($userId)
     {
         $borrowings = RoomLoan::with('room')->where('user_id', $userId)->get();

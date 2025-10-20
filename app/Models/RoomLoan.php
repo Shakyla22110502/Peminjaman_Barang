@@ -23,7 +23,7 @@ class RoomLoan extends Model
     ];
 
     protected $casts = [
-        'emails' => 'array', // ✅ Tambahkan ini
+        'emails' => 'array', 
     ];
 
     public function room()
