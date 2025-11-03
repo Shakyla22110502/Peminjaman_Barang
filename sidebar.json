@@ -1,0 +1,26 @@
+[
+  {
+    "title": "Introduction",
+    "slug": "introduction"
+  },
+  {
+    "title": "Authentication",
+    "slug": "auth"
+  },
+  {
+    "title": "User API",
+    "slug": "users"
+  },
+  {
+    "title": "Item API",
+    "slug": "items"
+  },
+  {
+    "title": "Room API",
+    "slug": "rooms"
+  },
+  {
+    "title": "Borrowing API",
+    "slug": "borrowings"
+  }
+]

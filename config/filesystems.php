@@ -32,7 +32,15 @@ return [
         'prezet' => [
             'driver' => 'local',
             'root' => base_path('prezet'),
-            'throw' => false,
+            'url' => env('APP_URL') . '/prezet',
+            'visibility' => 'public',
+        ],
+
+        'prezet_docs' => [
+            'driver' => 'local',
+            'root' => base_path('prezet/docs'),
+            'url' => env('APP_URL') . '/prezet/docs',
+            'visibility' => 'public',
         ],
 
         'local' => [
